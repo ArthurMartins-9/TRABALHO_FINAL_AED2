@@ -1,0 +1,14 @@
+[
+{
+  "directory": "D:/Estudo/UFG/AED2/AED2_Trabalho_Final/src/build",
+  "command": "d:\\QT\\Tools\\mingw1310_64\\bin\\g++.exe -DMINGW_HAS_SECURE_API=1 -DQT_CORE_LIB -DQT_GUI_LIB -DQT_WIDGETS_LIB -DUNICODE -DWIN32 -DWIN64 -D_ENABLE_EXTENDED_ALIGNED_STORAGE -D_UNICODE -D_WIN64 -ID:/Estudo/UFG/AED2/AED2_Trabalho_Final/src/build/MeuProjeto_autogen/include -isystem D:/Qt/6.11.0/mingw_64/include/QtWidgets -isystem D:/Qt/6.11.0/mingw_64/include -isystem D:/Qt/6.11.0/mingw_64/include/QtCore -isystem D:/Qt/6.11.0/mingw_64/mkspecs/win32-g++ -isystem D:/Qt/6.11.0/mingw_64/include/QtGui -DQT_QML_DEBUG -DQT_DECLARATIVE_DEBUG -g -std=gnu++17 -o CMakeFiles\\MeuProjeto.dir\\MeuProjeto_autogen\\mocs_compilation.cpp.obj -c D:\\Estudo\\UFG\\AED2\\AED2_Trabalho_Final\\src\\build\\MeuProjeto_autogen\\mocs_compilation.cpp",
+  "file": "D:/Estudo/UFG/AED2/AED2_Trabalho_Final/src/build/MeuProjeto_autogen/mocs_compilation.cpp",
+  "output": "D:/Estudo/UFG/AED2/AED2_Trabalho_Final/src/build/CMakeFiles/MeuProjeto.dir/MeuProjeto_autogen/mocs_compilation.cpp.obj"
+},
+{
+  "directory": "D:/Estudo/UFG/AED2/AED2_Trabalho_Final/src/build",
+  "command": "d:\\QT\\Tools\\mingw1310_64\\bin\\g++.exe -DMINGW_HAS_SECURE_API=1 -DQT_CORE_LIB -DQT_GUI_LIB -DQT_WIDGETS_LIB -DUNICODE -DWIN32 -DWIN64 -D_ENABLE_EXTENDED_ALIGNED_STORAGE -D_UNICODE -D_WIN64 -ID:/Estudo/UFG/AED2/AED2_Trabalho_Final/src/build/MeuProjeto_autogen/include -isystem D:/Qt/6.11.0/mingw_64/include/QtWidgets -isystem D:/Qt/6.11.0/mingw_64/include -isystem D:/Qt/6.11.0/mingw_64/include/QtCore -isystem D:/Qt/6.11.0/mingw_64/mkspecs/win32-g++ -isystem D:/Qt/6.11.0/mingw_64/include/QtGui -DQT_QML_DEBUG -DQT_DECLARATIVE_DEBUG -g -std=gnu++17 -o CMakeFiles\\MeuProjeto.dir\\AAAAAAAAAA.cpp.obj -c D:\\Estudo\\UFG\\AED2\\AED2_Trabalho_Final\\src\\AAAAAAAAAA.cpp",
+  "file": "D:/Estudo/UFG/AED2/AED2_Trabalho_Final/src/AAAAAAAAAA.cpp",
+  "output": "D:/Estudo/UFG/AED2/AED2_Trabalho_Final/src/build/CMakeFiles/MeuProjeto.dir/AAAAAAAAAA.cpp.obj"
+}
+]

@@ -1,0 +1,2 @@
+# Hashes of file build rules.
+6d5c19ecf94757d208c86f8ee466df86 MeuProjeto_autogen/timestamp

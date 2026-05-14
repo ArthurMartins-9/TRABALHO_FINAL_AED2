@@ -1,8 +1,8 @@
 /*
-	Instituição: INF/UFG
+	Instituiï¿½ï¿½o: INF/UFG
 	Cursos: BSI e BES
 	Disciplina: Algoritmos e Estruturas de Dados 2 - 2025-1
-	Professor: André Luiz Moura
+	Professor: Andrï¿½ Luiz Moura
 	Finalidade: Implementar o algoritmo do menor caminho (Dijkstra)
 */
 #include <stdio.h>
@@ -23,6 +23,7 @@ typedef struct {
 	int dest;
 	double dist;
 } Arestas;
+
 
 double matrizAdj[MAX_VERTICES][MAX_VERTICES];
 Vertices vertices[MAX_VERTICES];
