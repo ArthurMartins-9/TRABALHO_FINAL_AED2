@@ -327,6 +327,8 @@ void parse_osm(const string &filename)
 
     cout<< "Arquivo " << output_name << " criado com sucesso.\n";
 }
+
+
 int main(int argc , char* argv[]){
     parse_osm(argv[1]);
     return 0;
