@@ -1,146 +1,28 @@
 #include "mainwindow.h"
 #include "./ui_mainwindow.h"
-#include <fstream>
-#include <QProcess>
-#include <QFileInfo>
 #include <QFileDialog>
-#include <QMouseEvent>
 #include <QGraphicsSceneMouseEvent>
-#include <cmath>
-#include <queue>
-#include <vector>
-#include <QMessageBox>
-#include <QElapsedTimer>
 #include <QWheelEvent>
+#include <QMessageBox>
 #include <QClipboard>
 #include <QApplication>
-
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+
+    // Configura a cena (onde o mapa será desenhado)
     scene = new QGraphicsScene(this);
     ui->graphicsView->setScene(scene);
+
+    // Configura eventos de clique e zoom
     scene->installEventFilter(this);
-    ui->graphicsView->setDragMode(QGraphicsView::ScrollHandDrag); // Permite arrastar o mapa clicando
-    ui->graphicsView->viewport()->installEventFilter(this);       // Captura o zoom do mouse
-}
+    ui->graphicsView->viewport()->installEventFilter(this);
 
-void MainWindow::carregarMapaPoly(QString filename) {
-    std::ifstream file(filename.toStdString());
-    if (!file.is_open()) return;
-
-    listaVertices.clear();
-    listaArestas.clear();
-
-    int numVertices, dummy;
-    // Lendo o cabeçalho dos vértices
-    file >> numVertices >> dummy >> dummy >> dummy;
-
-    // Lendo os Vértices
-    for (int i = 0; i < numVertices; ++i) {
-        int id;
-        double x, y;
-        file >> id >> x >> y;
-        listaVertices.push_back({id, x, y});
-    }
-
-    // Lendo o cabeçalho das arestas
-    int numArestas;
-    file >> numArestas >> dummy;
-
-    // Lendo as Arestas
-    for (int i = 0; i < numArestas; ++i) {
-        int idAresta, orig, dest, peso;
-        file >> idAresta >> orig >> dest >> peso;
-        listaArestas.push_back({orig, dest});
-    }
-
-    file.close();
-    desenharGrafo();
-}
-
-void MainWindow::desenharGrafo() {
-    scene->clear();
-
-    // Como limpamos a tela, resetamos os ponteiros para não dar crash
-    ptOrigem = nullptr;
-    ptDestino = nullptr;
-    itensRota.clear();
-
-    QPen penRua(Qt::black, 2);
-    QBrush brushEsquina(Qt::red);
-
-    // Desenha o mapa base UMA ÚNICA VEZ
-    for(const auto& rua : listaArestas) {
-        scene->addLine(listaVertices[rua.orig].x, listaVertices[rua.orig].y,
-                       listaVertices[rua.dest].x, listaVertices[rua.dest].y, penRua);
-    }
-    for(const auto& v : listaVertices) {
-        scene->addEllipse(v.x - 1, v.y - 1, 2, 2, QPen(Qt::black), brushEsquina);
-    }
-
-    ui->graphicsView->setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-    ui->graphicsView->fitInView(scene->itemsBoundingRect(), Qt::KeepAspectRatio);
-}
-
-void MainWindow::atualizarMarcadores() {
-    // Atualiza/Cria a bolinha de Origem
-    if (idOrigem != -1) {
-        if (!ptOrigem) { // Se não existe, cria
-            ptOrigem = scene->addEllipse(0, 0, 4, 4, QPen(Qt::blue), QBrush(Qt::blue));
-            ptOrigem->setZValue(10); // Mantém a bolinha acima das ruas
-        }
-        ptOrigem->setRect(listaVertices[idOrigem].x - 2, listaVertices[idOrigem].y - 2, 4, 4);
-        ptOrigem->show();
-    } else if (ptOrigem) {
-        ptOrigem->hide(); // Esconde instantaneamente
-    }
-
-    // Atualiza/Cria a bolinha de Destino
-    if (idDestino != -1) {
-        if (!ptDestino) {
-            ptDestino = scene->addEllipse(0, 0, 4, 4, QPen(Qt::green), QBrush(Qt::green));
-            ptDestino->setZValue(10);
-        }
-        ptDestino->setRect(listaVertices[idDestino].x - 2, listaVertices[idDestino].y - 2, 4, 4);
-        ptDestino->show();
-    } else if (ptDestino) {
-        ptDestino->hide();
-    }
-}
-
-void MainWindow::limparRotaAnterior() {
-    for (auto* linha : itensRota) {
-        scene->removeItem(linha);
-        delete linha; // Libera a memória da linha amarela
-    }
-    itensRota.clear();
-}
-
-void MainWindow::processarELerOSM(QString arquivoOsm) {
-    // 1. Define o nome do arquivo .poly que será gerado
-    QString arquivoPoly = arquivoOsm;
-    arquivoPoly.replace(".osm", ".poly");
-
-    QString caminhoDoParser = QCoreApplication::applicationDirPath() + "/le.exe";
-    // 2. Configura o processo para rodar o seu parser_osm.exe
-    QProcess process;
-    QStringList argumentos;
-    argumentos << arquivoOsm;
-
-    // Roda o seu parser passando o arquivo .osm como argumento (argv[1])
-    process.start(caminhoDoParser, argumentos);
-
-    // Espera o processamento terminar (pode demorar uns segundos se o mapa for grande)
-    if (process.waitForFinished()) {
-        // 3. Se terminou com sucesso, lê o .poly gerado
-        carregarMapaPoly(arquivoPoly);
-    } else {
-        qDebug() << "Erro ao rodar o parser:" << process.errorString();
-    }
+    // Permite arrastar o mapa clicando
+    ui->graphicsView->setDragMode(QGraphicsView::ScrollHandDrag);
 }
 
 MainWindow::~MainWindow()
@@ -148,80 +30,36 @@ MainWindow::~MainWindow()
     delete ui;
 }
 
+void MainWindow::resizeEvent(QResizeEvent *event) {
+    ui->graphicsView->setGeometry(0, 0, this->width(), this->height());
+    QMainWindow::resizeEvent(event);
+}
+
+// -------------------------------------------------------------
+// EVENTOS DOS BOTÕES
+// -------------------------------------------------------------
+
 void MainWindow::on_BOTAO_OSM_clicked()
 {
-    QString fileName = QFileDialog::getOpenFileName(this,
-                                                    "Abrir Mapa", "",
-                                                    "OSM (*.osm);;All (*)");
+    QString fileName = QFileDialog::getOpenFileName(this, "Abrir Mapa", "", "OSM (*.osm);;All (*)");
 
     if (!fileName.isEmpty()) {
-        processarELerOSM(fileName);
-    }
-}
+        // Usa o Backend para ler o arquivo nativamente!
+        bool sucesso = backend.parse_osm(fileName.toStdString());
 
-bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
-    // --------------------------------------------------------
-    // 1. EVENTO DE CLIQUE DO MOUSE (Seu código original de origem/destino)
-    // --------------------------------------------------------
-    if (obj == scene && event->type() == QEvent::GraphicsSceneMousePress) {
-        auto *mouseEvent = static_cast<QGraphicsSceneMouseEvent*>(event);
-        QPointF pontoClicado = mouseEvent->scenePos();
-
-        if (modoSelecao == 1) {
-            idOrigem = encontrarVerticeMaisProximo(pontoClicado.x(), pontoClicado.y());
-            modoSelecao = 0;
-            atualizarMarcadores();
-
-        } else if (modoSelecao == 2) {
-            idDestino = encontrarVerticeMaisProximo(pontoClicado.x(), pontoClicado.y());
-            modoSelecao = 0;
-            atualizarMarcadores();
-        }
-    }
-
-    // --------------------------------------------------------
-    // 2. EVENTO DA RODA DO MOUSE (Zoom In / Zoom Out)
-    // --------------------------------------------------------
-    if (obj == ui->graphicsView->viewport() && event->type() == QEvent::Wheel) {
-        QWheelEvent *wheelEvent = static_cast<QWheelEvent*>(event);
-
-        double scaleFactor = 1.15; // Fator de zoom (15% por "clique" da roda)
-
-        if (wheelEvent->angleDelta().y() > 0) {
-            // Roda para cima: Aproxima o mapa
-            ui->graphicsView->scale(scaleFactor, scaleFactor);
+        if (sucesso) {
+            desenharGrafo();
         } else {
-            // Roda para baixo: Afasta o mapa
-            ui->graphicsView->scale(1.0 / scaleFactor, 1.0 / scaleFactor);
-        }
-        return true; // Confirma que consumimos o evento da roda
-    }
-
-    return QMainWindow::eventFilter(obj, event);
-}
-
-int MainWindow::encontrarVerticeMaisProximo(double x, double y){
-    int idMelhor = -1;
-    double menorDistancia = 1e18;
-
-    for(size_t i = 0; i < listaVertices.size(); i++){
-        double dx = listaVertices[i].x - x;
-        double dy = listaVertices[i].y - y;
-        double dist = std::sqrt(dx*dx + dy*dy);
-
-        if(dist < menorDistancia){
-            menorDistancia = dist;
-            idMelhor = i;
+            QMessageBox::critical(this, "Erro", "Falha ao processar o arquivo OSM.");
         }
     }
-    return idMelhor;
 }
 
 void MainWindow::on_BOTAO_ORIGEM_clicked() {
     idOrigem = -1;
     idDestino = -1;
     limparRotaAnterior();
-    atualizarMarcadores(); // Atualiza a tela em 1 milissegundo
+    atualizarMarcadores();
 
     modoSelecao = 1;
     QMessageBox::information(this, "Origem", "Clique num ponto do mapa para definir a ORIGEM.");
@@ -230,7 +68,7 @@ void MainWindow::on_BOTAO_ORIGEM_clicked() {
 void MainWindow::on_BOTAO_DESTINO_clicked() {
     idDestino = -1;
     limparRotaAnterior();
-    atualizarMarcadores(); // Atualiza a tela em 1 milissegundo
+    atualizarMarcadores();
 
     modoSelecao = 2;
     QMessageBox::information(this, "Destino", "Clique num ponto do mapa para definir o DESTINO.");
@@ -244,100 +82,252 @@ void MainWindow::on_BOTAO_CALCULAR_clicked() {
     calcularEMostrarRota();
 }
 
-void MainWindow::calcularEMostrarRota() {
-    int n = listaVertices.size();
-    std::vector<long long> dist(n, 1e18);
-    std::vector<int> pai(n, -1);
+void MainWindow::on_BOTAO_COPIAR_clicked() {
+    QPixmap pixmap = ui->graphicsView->grab();
+    QApplication::clipboard()->setPixmap(pixmap);
+    QMessageBox::information(this, "Copiado", "Imagem copiada para a área de transferência!");
+}
 
-    std::priority_queue<std::pair<long long, int>,
-                        std::vector<std::pair<long long, int>>,
-                        std::greater<std::pair<long long, int>>> pq;
+void MainWindow::on_BOTAO_ARESTA_clicked() {
+    mostrarAresta = !mostrarAresta; // Inverte entre ligado e desligado
 
-    dist[idOrigem] = 0;
-    pq.push({0, idOrigem});
-
-    // Construção da Lista de Adjacência (mantém o seu código)
-    struct ArestaAux { int to; int peso; };
-    std::vector<std::vector<ArestaAux>> adj(n);
-    for (const auto& rua : listaArestas) {
-        double dx = listaVertices[rua.dest].x - listaVertices[rua.orig].x;
-        double dy = listaVertices[rua.dest].y - listaVertices[rua.orig].y;
-        int pesoRua = std::sqrt(dx*dx + dy*dy);
-        adj[rua.orig].push_back({rua.dest, pesoRua});
-        // adj[rua.dest].push_back({rua.orig, pesoRua}); // Descomente se for mão dupla
+    if (!backend.listaVertices.empty()) {
+        desenharGrafo(); // Redesenha a tela aplicando a configuração
     }
+}
+void MainWindow::on_BOTAO_VERTICE_clicked() {
+    mostrarVertice = !mostrarVertice; // Inverte entre ligado e desligado
 
-    // ==========================================
-    // 1. INICIA AS ESTATÍSTICAS AQUI
-    // ==========================================
-    QElapsedTimer timer;
-    timer.start(); // Dispara o cronômetro!
-    int nosExplorados = 0; // Contador de nós analisados
+    if (!backend.listaVertices.empty()) {
+        desenharGrafo(); // Redesenha a tela aplicando a configuração
+    }
+}
 
-    // Execução do Dijkstra
-    while(!pq.empty()) {
-        auto [d, u] = pq.top();
-        pq.pop();
+void MainWindow::on_BOTAO_ADD_VERTICE_clicked() {
+    modoSelecao = 3;
+    QMessageBox::information(this, "Adicionar", "Clique em um espaço vazio para criar um vértice.");
+}
 
-        nosExplorados++; // Incrementa toda vez que tiramos um nó da fila
+void MainWindow::on_BOTAO_REM_VERTICE_clicked() {
+    modoSelecao = 4;
+    QMessageBox::information(this, "Remover", "Clique em um vértice para apagá-lo.");
+}
 
-        if (d > dist[u]) continue;
-        if (u == idDestino) break; // Chegou no destino
+void MainWindow::on_BOTAO_ADD_ARESTA_clicked() {
+    modoSelecao = 5;
+    tempOrigemAresta = -1; // Reseta a memória
+    QMessageBox::information(this, "Conectar", "Clique em 2 vértices em sequência para criar uma rua.");
+}
 
-        for (const auto& aresta : adj[u]) {
-            int v = aresta.to;
-            int peso = aresta.peso;
+void MainWindow::on_BOTAO_REM_ARESTA_clicked() {
+    modoSelecao = 6;
+    tempOrigemAresta = -1;
+    QMessageBox::information(this, "Desconectar", "Clique nos 2 vértices da extremidade da rua para apagá-la.");
+}
 
-            if (dist[u] + peso < dist[v]) {
-                dist[v] = dist[u] + peso;
-                pai[v] = u;
-                pq.push({dist[v], v});
+void MainWindow::on_tabWidget_currentChanged(int index) {
+    // Reseta qualquer modo de clique que estava ativo
+    modoSelecao = 0;
+
+    // Esquece aquele "primeiro clique" de criar rua
+    tempOrigemAresta = -1;
+
+    // (Opcional) Podemos limpar o texto da barra de status se você tiver uma
+    // ui->statusbar->showMessage("Modo de seleção cancelado.", 3000);
+}
+
+// -------------------------------------------------------------
+// LÓGICA VISUAL E EVENTOS DO MOUSE
+// -------------------------------------------------------------
+
+bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
+
+    // 1. EVENTO DE CLIQUE DO MOUSE (Selecionar origem/destino)
+    if (obj == scene && event->type() == QEvent::GraphicsSceneMousePress) {
+        auto *mouseEvent = static_cast<QGraphicsSceneMouseEvent*>(event);
+        QPointF pt = mouseEvent->scenePos();
+
+        if (modoSelecao == 1) {
+            idOrigem = backend.encontrarVerticeMaisProximo(pt.x(), pt.y());
+            modoSelecao = 0;
+            atualizarMarcadores();
+        }
+        else if (modoSelecao == 2) {
+            idDestino = backend.encontrarVerticeMaisProximo(pt.x(), pt.y());
+            modoSelecao = 0;
+            atualizarMarcadores();
+        }
+        else if (modoSelecao == 3) {
+            // ADICIONAR VÉRTICE
+            backend.adicionarVertice(pt.x(), pt.y());
+            desenharGrafo();
+            modoSelecao = 0; // Volta ao normal
+        }
+        else if (modoSelecao == 4) {
+            // REMOVER VÉRTICE
+            int id = backend.encontrarVerticeMaisProximo(pt.x(), pt.y());
+            if (id != -1) {
+                backend.removerVertice(id);
+                // Prevenção de crash: Reseta origem/destino se eles foram apagados
+                idOrigem = -1; idDestino = -1;
+                desenharGrafo();
+            }
+            modoSelecao = 0;
+        }
+        else if (modoSelecao == 5 || modoSelecao == 6) {
+            // ADICIONAR OU REMOVER ARESTA (Exige 2 cliques)
+            int id = backend.encontrarVerticeMaisProximo(pt.x(), pt.y());
+            if (id != -1) {
+                if (tempOrigemAresta == -1) {
+                    tempOrigemAresta = id; // Primeiro clique guardado
+                } else {
+                    // Segundo clique efetuado!
+                    if (modoSelecao == 5) {
+                        backend.adicionarAresta(tempOrigemAresta, id, true); // true = mão dupla padrão
+                    } else {
+                        backend.removerAresta(tempOrigemAresta, id);
+                    }
+                    tempOrigemAresta = -1;
+                    modoSelecao = 0;
+                    desenharGrafo();
+                }
             }
         }
     }
 
-    // ==========================================
-    // 2. FINALIZA O CRONÔMETRO AQUI
-    // ==========================================
-    qint64 tempoGasto = timer.elapsed(); // Tempo em milissegundos
+    // 2. EVENTO DA RODA DO MOUSE (Zoom In / Zoom Out)
+    if (obj == ui->graphicsView->viewport() && event->type() == QEvent::Wheel) {
+        QWheelEvent *wheelEvent = static_cast<QWheelEvent*>(event);
+        double scaleFactor = 1.15;
 
-    if (dist[idDestino] == 1e18) {
+        if (wheelEvent->angleDelta().y() > 0) {
+            ui->graphicsView->scale(scaleFactor, scaleFactor);
+        } else {
+            ui->graphicsView->scale(1.0 / scaleFactor, 1.0 / scaleFactor);
+        }
+        return true;
+    }
+
+    return QMainWindow::eventFilter(obj, event);
+}
+
+void MainWindow::desenharGrafo() {
+    scene->clear();
+    ptOrigem = nullptr;
+    ptDestino = nullptr;
+    itensRota.clear();
+
+    QFont font("Arial", 5);
+    QBrush brushEsquina(Qt::red);
+
+    // Desenha o mapa base puxando as informações do backend
+    for(const auto& rua : backend.listaArestas) {
+        if (rua.orig < 0 || rua.orig >= backend.listaVertices.size() ||
+            rua.dest < 0 || rua.dest >= backend.listaVertices.size()) {
+            continue;
+        }
+        // Se for mão dupla, a caneta é Azul. Se for mão única, é Verde.
+        QPen penRua = rua.maoDupla ? QPen(Qt::blue, 2) : QPen(Qt::darkGreen, 2);
+
+        double x1 = backend.listaVertices[rua.orig].x;
+        double y1 = backend.listaVertices[rua.orig].y;
+        double x2 = backend.listaVertices[rua.dest].x;
+        double y2 = backend.listaVertices[rua.dest].y;
+
+        scene->addLine(x1, y1, x2, y2, penRua);
+
+        // Se o botão de rótulos estiver ativado, desenha o tamanho da rua
+        if (mostrarAresta) {
+            double midX = (x1 + x2) / 2.0;
+            double midY = (y1 + y2) / 2.0;
+            double dist = backend.calcDist(x1, y1, x2, y2);
+
+            QGraphicsTextItem *textoAresta = scene->addText(QString::number(dist, 'f', 1), font);
+            textoAresta->setPos(midX, midY);
+            textoAresta->setDefaultTextColor(Qt::darkGray);
+        }
+    }
+
+    for(const auto& v : backend.listaVertices) {
+        scene->addEllipse(v.x - 1, v.y - 1, 2, 2, QPen(Qt::black), brushEsquina);
+
+        // Rótulo dos vértices
+        if (mostrarVertice) {
+            QGraphicsTextItem *textoVertice = scene->addText(QString::number(v.id), font);
+            textoVertice->setPos(v.x, v.y);
+            textoVertice->setDefaultTextColor(Qt::black);
+        }
+    }
+
+    ui->graphicsView->setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+    ui->graphicsView->fitInView(scene->itemsBoundingRect(), Qt::KeepAspectRatio);
+}
+
+void MainWindow::atualizarMarcadores() {
+    if (idOrigem != -1) {
+        if (!ptOrigem) {
+            ptOrigem = scene->addEllipse(0, 0, 4, 4, QPen(Qt::blue), QBrush(Qt::blue));
+            ptOrigem->setZValue(10);
+        }
+        ptOrigem->setRect(backend.listaVertices[idOrigem].x - 2, backend.listaVertices[idOrigem].y - 2, 4, 4);
+        ptOrigem->show();
+    } else if (ptOrigem) {
+        ptOrigem->hide();
+    }
+
+    if (idDestino != -1) {
+        if (!ptDestino) {
+            ptDestino = scene->addEllipse(0, 0, 4, 4, QPen(Qt::green), QBrush(Qt::green));
+            ptDestino->setZValue(10);
+        }
+        ptDestino->setRect(backend.listaVertices[idDestino].x - 2, backend.listaVertices[idDestino].y - 2, 4, 4);
+        ptDestino->show();
+    } else if (ptDestino) {
+        ptDestino->hide();
+    }
+}
+
+void MainWindow::limparRotaAnterior() {
+    for (auto* linha : itensRota) {
+        scene->removeItem(linha);
+        delete linha;
+    }
+    itensRota.clear();
+}
+
+void MainWindow::calcularEMostrarRota() {
+    std::vector<int> pai;
+    std::vector<long long> dist;
+    int nosExplorados = 0;
+    qint64 tempoGasto = 0;
+
+    // Chama o Dijkstra do Backend
+    bool sucesso = backend.calcularDijkstra(idOrigem, idDestino, pai, dist, nosExplorados, tempoGasto);
+
+    if (!sucesso) {
         QMessageBox::warning(this, "Erro", "Não existe caminho entre esses dois pontos!");
         ui->LABEL_ESTATISTICAS->setText("Erro: Caminho não encontrado.");
         return;
     }
 
-    // PINTAR A ROTA NA TELA (mantém o seu código)
     QPen penRota(Qt::yellow, 2);
     int atual = idDestino;
+    limparRotaAnterior();
 
-    limparRotaAnterior(); // Garante que não tem lixo antes de desenhar a nova
-
+    // Percorre o caminho de volta (do destino para a origem)
     while (pai[atual] != -1) {
         int proximo = pai[atual];
 
-        // Guarda o ponteiro da linha recém desenhada
-        QGraphicsLineItem* linha = scene->addLine(listaVertices[atual].x, listaVertices[atual].y,
-                                                  listaVertices[proximo].x, listaVertices[proximo].y, penRota);
-        linha->setZValue(5); // Mantém a rota acima do mapa, mas abaixo das bolinhas
+        QGraphicsLineItem* linha = scene->addLine(
+            backend.listaVertices[atual].x, backend.listaVertices[atual].y,
+            backend.listaVertices[proximo].x, backend.listaVertices[proximo].y, penRota);
+        linha->setZValue(5);
         itensRota.push_back(linha);
 
         atual = proximo;
     }
 
-    // ==========================================
-    // 3. ATUALIZA A TELA COM OS RESULTADOS
-    // ==========================================
-    QString textoEstatisticas = QString("Tempo de Processamento: %1 ms   |   Nós Explorados: %2   |   Custo Total: %3")
-                                    .arg(tempoGasto)
-                                    .arg(nosExplorados)
-                                    .arg(dist[idDestino]);
-
+    QString textoEstatisticas = QString("Tempo: %1 ms   |   Nós Explorados: %2   |   Custo: %3")
+                                    .arg(tempoGasto).arg(nosExplorados).arg(dist[idDestino]);
     ui->LABEL_ESTATISTICAS->setText(textoEstatisticas);
-}
-
-void MainWindow::on_BOTAO_COPIAR_clicked() {
-    QPixmap pixmap = ui->graphicsView->grab();
-    QApplication::clipboard()->setPixmap(pixmap);
-    QMessageBox::information(this, "Copiado", "Imagem copiada para a área de transferência!");
 }

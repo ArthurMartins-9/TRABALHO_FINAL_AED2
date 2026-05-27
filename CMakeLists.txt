@@ -26,6 +26,8 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
     qt_add_executable(testeee
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
+        backcode.h
+        backcode.cpp
     )
 # Define target properties for Android with Qt 6 as:
 #    set_property(TARGET testeee APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
@@ -75,4 +77,4 @@ install(TARGETS testeee
 if(QT_VERSION_MAJOR EQUAL 6)
     qt_finalize_executable(testeee)
 endif()
-add_executable(le le.cpp)
+

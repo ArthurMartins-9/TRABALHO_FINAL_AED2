@@ -1,53 +1,20 @@
-#include <iostream>
+#include "backcode.h"
 #include <fstream>
+#include <iostream>
 #include <string>
-#include <vector>
 #include <unordered_map>
 #include <cmath>
-#include <algorithm>
+#include <queue>
+#include <QElapsedTimer>
 using namespace std;
+
 #define MAX_NODES 10000
 #define MAX_WAYS 5000
 #define MAX_WAY_NODES 100
-
 #define ll long long
 #define MAX_VERTICES 10000
-#define INFINITO 1000000000
+#define INF 1000000000
 #define PI 3.14159265358979323846
-
-class Node
-{
-    public :
-        static ll id_max;
-    Node(){
-        id_max++;
-    }
-    ll id_original;
-    double lat;
-    double lon;
-    double x;
-    double y;
-    int id_interno; // de 0 a n-1
- };
-    /*
-    ll get_id_original(ll id){
-        for (int i = 0; i < nodes.size(); i++)
-        {
-            if (nodes[i].id_original == id)
-                return nodes[i].id_interno;
-                }
-                return -1; // n�o encontrado
-                }
-                */
-ll Node::id_max = 0;
-class Way
-{
-    public:
-        vector<int> node_ids; // �ndices internos dos n�s
-   
-} ;
-vector<Node> nodes;
-vector<Way>  ways;
 
 // Par�metros da zona UTM 23S
 constexpr double a = 6378137.0;           // Semi-eixo maior WGS84
@@ -57,10 +24,11 @@ constexpr double k0 = 0.9996;
 // const double lon0 = -45.0 * PI / 180.0; // Meridiano central da zona 23
 const double lon0_deg = -45.0; // longitude central da zona 23S
 
+ll Node::id_max = 0;
 //Size_t valor sem sinal que usam para para ngc de memoria , ele é u long long para 64 bits e u int pra 32 bits
 //string::npos sem posição usada para verifcar se a posição está no posiçao
 //Essa funcao faz pegar o valor que chave indica
-string extract_attr(const string &linha,const string &chave)
+string BackEnd::extract_attr(const string &linha,const string &chave)
 {
     size_t pos = linha.find(chave);
 
@@ -83,22 +51,11 @@ string extract_attr(const string &linha,const string &chave)
 }
 
 //Essa é para pegar o nome do arquivo
-string left(const string &s,int n){
+string BackEnd::left(const string &s,int n){
     return s.substr(0, n);
 }
-/*
-ESTAO COMENTADAS POIS E UMA FUNCAO AQUI NO C++ , EU SO COLOQUEI ESSA PARTE COMO FOMRA DE ESPLEHO AO CODIGO ORIGNAL
-//Pegar a ultima ocorrencia do char c
-size_t rat(const string &s,char c){
-    return s.find_last_of(c);
-}
 
-size_t at(const string& s,const string& sub) {
-    return s.find(sub);
-}
-*/
-
-void converter_para_utm(Node& node)
+void BackEnd::converter_para_utm(Node& node)
 {
     double e2 = f * (2 - f);    // excentricidade ao quadrado
     double ep2 = e2 / (1 - e2); // excentricidade secund�ria ao quadrado
@@ -125,7 +82,7 @@ void converter_para_utm(Node& node)
         node.y += 10000000.0;
 }
 
-void scale_coordinates(vector<Node> &nodes,double scale)
+void BackEnd::scale_coordinates(vector<Node> &nodes,double scale)
 {
     if (nodes.empty())
         return;
@@ -148,9 +105,13 @@ void scale_coordinates(vector<Node> &nodes,double scale)
         node.y =(node.y - minY) / scale;
     }
 }
-void parse_osm(const string &filename)
-{
 
+bool BackEnd::parse_osm(const string &filename)
+{
+    listaVertices.clear();
+    listaArestas.clear();
+    vector<Node> nodes;
+    vector<Way> ways;
     // Nome saída
     string output_name =
         filename.substr(0,filename.find_last_of('.')) +".poly";
@@ -162,12 +123,11 @@ void parse_osm(const string &filename)
     {
 
         cerr << "Erro ao abrir arquivo\n";
-        return;
+        return false;
     }
 
-    ofstream out(output_name);
 
-   
+
     unordered_map<long long, int>node_map;
 
     string line;
@@ -176,7 +136,7 @@ void parse_osm(const string &filename)
 
     Way current_way;
 
-   
+
     while (getline(file, line))
     {
         if (line.find("<node") != string::npos &&line.find("lat=") != string::npos &&line.find("lon=") != string::npos)
@@ -217,8 +177,8 @@ void parse_osm(const string &filename)
         {
 
             inside_way = true;
-
             current_way.node_ids.clear();
+            current_way.is_oneway = false;
         }
 
         // ----------------------------------------------
@@ -262,13 +222,20 @@ void parse_osm(const string &filename)
             if (current_way.node_ids.size() > 1)
                 ways.push_back(current_way);
         }
+
+        else if (inside_way && line.find("<tag") != string::npos)
+        {
+            if (line.find("k=\"oneway\"") != string::npos && line.find("v=\"yes\"") != string::npos) {
+                current_way.is_oneway = true;
+            }
+        }
     }
 
-   
+
 
     scale_coordinates(nodes, 2.0);
 
-  
+
     double maxY = nodes[0].y;
 
     for (const auto &node : nodes)
@@ -279,21 +246,6 @@ void parse_osm(const string &filename)
         node.y =
             maxY - node.y;
 
-    out
-        << nodes.size()
-        << "\t2\t0\t1\n";
-
-    for (const auto &node : nodes)
-    {
-
-        out
-            << node.id_interno
-            << '\t'
-            << node.x
-            << '\t'
-            << node.y
-            << '\n';
-    }
 
     // --------------------------------------------------
     // Conta arestas
@@ -301,39 +253,155 @@ void parse_osm(const string &filename)
 
     int total_edges = 0;
 
-    for (const auto &way : ways)
-        total_edges +=
-            way.node_ids.size() - 1;
-
-    out
-        << total_edges
-        << "\t1\n";
-
-    int edge_id = 0;
+    for (const auto &node : nodes)
+    {
+        listaVertices.push_back({node.id_interno, node.x, node.y});
+    }
 
     for (const auto &way : ways)
     {
-
-        for (size_t i = 0;
-             i + 1 < way.node_ids.size();
-             i++)
+        // Conecta os pontos da rua dois a dois
+        for (size_t i = 0; i + 1 < way.node_ids.size(); i++)
         {
+            int u = way.node_ids[i];
+            int v = way.node_ids[i + 1];
 
-            out
-                << edge_id++
-                << '\t'
-                << way.node_ids[i]
-                << '\t'
-                << way.node_ids[i + 1]
-                << "\t0\n";
+            // Adiciona a aresta (assumindo mão dupla como padrão por enquanto)
+            listaArestas.push_back({u, v, !way.is_oneway});
         }
     }
 
-    out << "0\n";
-
-    cout<< "Arquivo " << output_name << " criado com sucesso.\n";
+    return true;
 }
-int main(int argc , char* argv[]){
-    parse_osm(argv[1]);
-    return 0;
+
+double BackEnd::calcDist(double x0, double y0, double x1, double y1)
+{
+    return hypot(x0 - x1, y0 - y1);
+}
+
+bool BackEnd::calcularDijkstra(int idOrigem, int idDestino, std::vector<int>& pai, std::vector<long long>& dist, int& nosExplorados, qint64& tempoGasto)
+{
+    // Crie o relógio aqui dentro do backend (não se esqueça de dar include em <QElapsedTimer>)
+    QElapsedTimer timer;
+    timer.start();
+    nosExplorados = 0;
+
+    int n = listaVertices.size();
+    dist.assign(n, 1e18);
+    pai.assign(n, -1);
+
+    std::priority_queue<std::pair<long long, int>,
+                        std::vector<std::pair<long long, int>>,
+                        std::greater<std::pair<long long, int>>> pq;
+
+    dist[idOrigem] = 0;
+    pq.push({0, idOrigem});
+
+    // Construção do grafo local (ou você pode manter um atributo da classe)
+    struct ArestaAux { int to; int peso; };
+    std::vector<std::vector<ArestaAux>> adj(n);
+    for (const auto& rua : listaArestas) {
+        double dx = listaVertices[rua.dest].x - listaVertices[rua.orig].x;
+        double dy = listaVertices[rua.dest].y - listaVertices[rua.orig].y;
+        int pesoRua = std::sqrt(dx*dx + dy*dy);
+        adj[rua.orig].push_back({rua.dest, pesoRua});
+        if(rua.maoDupla) adj[rua.dest].push_back({rua.orig, pesoRua});
+    }
+
+    while(!pq.empty()) {
+        auto [d, u] = pq.top();
+        pq.pop();
+        nosExplorados++;
+
+        if (d > dist[u]) continue;
+        if (u == idDestino) break;
+
+        for (const auto& aresta : adj[u]) {
+            int v = aresta.to;
+            int peso = aresta.peso;
+
+            if (dist[u] + peso < dist[v]) {
+                dist[v] = dist[u] + peso;
+                pai[v] = u;
+                pq.push({dist[v], v});
+            }
+        }
+    }
+
+    tempoGasto = timer.elapsed();
+    return dist[idDestino] != 1e18; // Retorna true se achou caminho
+}
+
+int BackEnd::encontrarVerticeMaisProximo(double x, double y){
+    int idMelhor = -1;
+    double menorDistancia = 1e18;
+
+    for(size_t i = 0; i < listaVertices.size(); i++){
+        double dx = listaVertices[i].x - x;
+        double dy = listaVertices[i].y - y;
+        double dist = std::sqrt(dx*dx + dy*dy);
+
+        if(dist < menorDistancia){
+            menorDistancia = dist;
+            idMelhor = i;
+        }
+    }
+    return idMelhor;
+}
+
+// -------------------------------------------------------------
+// EDIÇÃO MANUAL DO GRAFO
+// -------------------------------------------------------------
+
+int BackEnd::adicionarVertice(double x, double y) {
+    int novoId = listaVertices.size();
+    listaVertices.push_back({novoId, x, y});
+    return novoId;
+}
+
+void BackEnd::removerVertice(int id) {
+    if (id < 0 || id >= listaVertices.size()) return;
+
+    // 1. Remover todas as arestas ligadas a este vértice
+    vector<Aresta> novasArestas;
+    for (auto& aresta : listaArestas) {
+        if (aresta.orig != id && aresta.dest != id) {
+            // Se o ID da aresta for maior que o que foi deletado, rebaixa em 1
+            if (aresta.orig > id) aresta.orig--;
+            if (aresta.dest > id) aresta.dest--;
+            novasArestas.push_back(aresta);
+        }
+    }
+    listaArestas = novasArestas;
+
+    // 2. Remove o vértice da lista
+    listaVertices.erase(listaVertices.begin() + id);
+
+    // 3. Atualiza os IDs dos vértices que sobraram
+    for (size_t i = id; i < listaVertices.size(); i++) {
+        listaVertices[i].id = i;
+    }
+}
+
+void BackEnd::adicionarAresta(int u, int v, bool maoDupla) {
+    if (u == v) return; // Evita rua ligando o ponto a ele mesmo
+
+    // Verifica se a aresta já existe para não duplicar
+    for (const auto& a : listaArestas) {
+        if ((a.orig == u && a.dest == v) || (a.orig == v && a.dest == u)) {
+            return;
+        }
+    }
+    listaArestas.push_back({u, v, maoDupla});
+}
+
+void BackEnd::removerAresta(int u, int v) {
+    vector<Aresta> novasArestas;
+    for (const auto& a : listaArestas) {
+        // Guarda apenas as arestas que NÃO sejam a que queremos deletar
+        if (!((a.orig == u && a.dest == v) || (a.orig == v && a.dest == u))) {
+            novasArestas.push_back(a);
+        }
+    }
+    listaArestas = novasArestas;
 }
