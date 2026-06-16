@@ -2,6 +2,7 @@
 
 ## Instalação
 Para a instalação do nosso Sistema de Navegação Primitivo, siga os seguintes passos: 
+- Clone o projeto usando Git na sua máquina
 - Baixe o arquivo executável do instalador "mysetup.exe" fornecido no pacote do projeto.
 - Execute o arquivo do instalador.
 - Clique em "Install".
@@ -22,5 +23,7 @@ Para executar o programa e verificar se tudo ocorreu bem após a instalação:
 - Tente traçar o menor caminho entre o vértice adicionado e qualquer outro possível na aba "Visualização".
 - Tente remover a aresta entre o novo vértice e o outro com "Remover Aresta" e verifique se ocorreu com sucesso.
 - Remova o vértice novo com "Remover Vértice" e veja se ele foi removido.
+- Crie novos mapas a partir de https://www.openstreetmap.org/export?bbox
+- Teste a vontade
 
 Se tudo tiver funcionado, continue utilizando seu programa livremente e aproveite de suas funcionalidades e utilidades.
